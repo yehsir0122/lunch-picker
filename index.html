@@ -79,6 +79,44 @@
   .spinning #choice { animation: hop .18s ease-in-out infinite alternate; }
   @keyframes pop { 0% { transform: scale(.78); } 62% { transform: scale(1.09); } 100% { transform: scale(1); } }
   @keyframes hop { to { transform: translateY(-5px); } }
+  .celebration {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .particle {
+    position: absolute;
+    top: -32px;
+    left: var(--left);
+    background: var(--color);
+    animation: fall var(--duration) var(--delay) linear both;
+  }
+  .ribbon { width: 7px; height: 27px; border-radius: 40% 2px; box-shadow: inset 2px 0 #ffffff65; }
+  .sequin { width: 10px; height: 10px; clip-path: polygon(50% 0, 64% 34%, 100% 50%, 64% 66%, 50% 100%, 36% 66%, 0 50%, 36% 34%); }
+  @keyframes fall {
+    0% { transform: translate(0, 0) rotate(0); }
+    36% { transform: translate(var(--sway), 35vh) rotate(155deg) rotateY(45deg); }
+    72% { transform: translate(calc(var(--sway) * -.5), 73vh) rotate(315deg) rotateY(165deg); opacity: 1; }
+    100% { transform: translate(var(--sway), calc(100vh + 48px)) rotate(475deg) rotateY(255deg); opacity: 0; }
+  }
+  .magpie {
+    position: absolute;
+    left: 0;
+    top: 17%;
+    width: clamp(130px, 19vw, 240px);
+    height: auto;
+    filter: drop-shadow(0 3px 2px #17264740);
+    animation: fly 2.65s .14s linear both;
+  }
+  .magpie + .magpie { top: 26%; width: clamp(110px, 16vw, 205px); animation-delay: .43s; }
+  @keyframes fly {
+    0% { transform: translate(-105%, 22px) rotate(-8deg); }
+    28% { transform: translate(28vw, -14px) rotate(3deg); }
+    61% { transform: translate(61vw, 12px) rotate(-5deg); }
+    100% { transform: translate(103vw, -35px) rotate(-9deg); }
+  }
   button, input { font: inherit; }
   button { cursor: pointer; font-weight: 800; border: 2px solid var(--ink); border-radius: 13px; }
   button:focus-visible, input:focus-visible { outline: 3px solid #6342cb; outline-offset: 4px; }
@@ -113,6 +151,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .winner #choice, .spinning #choice { animation: none; }
+    .celebration { display: none; }
   }
 </style>
 </head>
@@ -167,6 +206,61 @@
   const status = document.querySelector('#status');
   const list = document.querySelector('#options');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let celebration;
+
+  function makeMagpie(wingLift) {
+    const bird = document.createElement('canvas');
+    bird.className = 'magpie';
+    bird.width = 480;
+    bird.height = 232;
+    const ctx = bird.getContext('2d');
+    ctx.scale(2, 2);
+    function paint(color, path) {
+      ctx.fillStyle = color;
+      ctx.fill(new Path2D(path));
+    }
+    // A blue magpie's long tail has white tips, and its dark head has a red bill.
+    paint('#2454a2', 'M151 64 Q93 73 5 108 Q22 112 56 103 Q107 93 163 77 Z');
+    paint('#619ae2', 'M157 70 Q83 95 27 114 Q49 117 130 91 L166 79 Z');
+    paint('#eff7ff', 'M5 108 L27 99 L39 99 Q24 111 5 108 Z M27 114 L47 107 L56 108 Q39 117 27 114 Z');
+    paint('#427dcb', 'M119 69 Q145 43 174 49 Q199 48 210 62 Q192 83 163 82 Q136 82 119 69 Z');
+    paint('#15346e', wingLift
+      ? 'M167 67 Q122 62 91 15 Q126 16 150 39 Q142 24 141 6 Q163 22 177 51 Q180 62 167 67 Z'
+      : 'M168 61 Q139 64 107 103 Q148 104 176 78 Q185 66 168 61 Z');
+    paint('#79a9ed', wingLift
+      ? 'M164 61 Q134 53 109 28 Q133 30 157 49 L149 21 Q164 39 171 53 Z'
+      : 'M171 64 Q145 72 123 95 Q150 94 174 75 Z');
+    paint('#171f35', 'M180 59 Q180 38 195 36 Q212 34 217 47 Q222 59 205 71 Q193 76 184 67 Z');
+    paint('#ee5946', 'M214 45 Q227 43 237 50 Q226 54 214 54 Z');
+    paint('#ffdc71', 'M209 45 A2.7 2.7 0 1 1 203.6 45 A2.7 2.7 0 1 1 209 45 Z');
+    return bird;
+  }
+
+  function celebrate() {
+    celebration?.remove();
+    if (reducedMotion.matches) return;
+    const layer = document.createElement('div');
+    layer.className = 'celebration';
+    layer.setAttribute('aria-hidden', 'true');
+    const palette = ['#f9537b', '#ffb321', '#35c8a0', '#537bee', '#9a5ee8', '#ff8261', '#25b8e2'];
+    for (let i = 0; i < 86; i++) {
+      const particle = document.createElement('span');
+      particle.className = i < 30 ? 'particle ribbon' : 'particle sequin';
+      particle.style.setProperty('--color', palette[i % palette.length]);
+      particle.style.setProperty('--left', `${(i + Math.random()) / 86 * 100}%`);
+      particle.style.setProperty('--sway', `${Math.random() * 150 - 75}px`);
+      particle.style.setProperty('--duration', `${2 + Math.random() * 1.15}s`);
+      particle.style.setProperty('--delay', `${Math.random() * .68}s`);
+      layer.append(particle);
+    }
+    layer.append(makeMagpie(true), makeMagpie(false));
+    document.body.append(layer);
+    celebration = layer;
+    setTimeout(() => {
+      layer.remove();
+      if (celebration === layer) celebration = null;
+    }, 3900);
+  }
 
   function validNames(names) {
     return [...new Set(names.filter(name => typeof name === 'string').map(name => name.trim()))]
@@ -275,6 +369,7 @@
   }
 
   draw.addEventListener('click', () => {
+    celebration?.remove();
     draw.disabled = true;
     setEditingDisabled(true);
     result.classList.remove('winner');
@@ -311,6 +406,7 @@
       result.classList.replace('spinning', 'winner');
       label.textContent = '今天就吃';
       announcement.textContent = `今天就吃：${options[winner]}`;
+      celebrate();
       draw.disabled = false;
       setEditingDisabled(false);
     }
