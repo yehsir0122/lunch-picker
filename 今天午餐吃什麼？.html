@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>今天午餐吃什麼？</title>
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #222944;
+    --muted: #515973;
+    --accent: #322d76;
+    --paper: #fffcf5;
+    font-family: "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+    color: var(--ink);
+    background: #fff4d9;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(#eecf91 1px, transparent 1px) 0 0 / 18px 18px;
+  }
+  main { width: min(100% - 32px, 880px); margin: auto; padding: 42px 0; }
+  header { text-align: center; margin-bottom: 24px; }
+  .mark { display: inline-grid; place-items: center; width: 56px; height: 56px; border: 2px solid; border-radius: 18px; background: #ffd467; font-size: 27px; transform: rotate(-9deg); box-shadow: 3px 3px var(--ink); }
+  h1 { font-size: clamp(2rem, 7vw, 4rem); letter-spacing: -.06em; line-height: 1.13; margin: 16px 0 8px; }
+  header p { color: var(--muted); margin: 0; }
+  .card { background: var(--paper); border: 2px solid var(--ink); border-radius: 26px; box-shadow: 5px 6px var(--ink); }
+  .game { padding: clamp(18px, 4vw, 36px); }
+  .stage { display: grid; grid-template-columns: 1.15fr 1fr; gap: clamp(16px, 4vw, 40px); align-items: center; }
+  .wheel-frame { position: relative; width: min(100%, 340px); margin: 6px auto; }
+  .wheel {
+    position: relative;
+    aspect-ratio: 1;
+    border: 3px solid var(--ink);
+    border-radius: 50%;
+    overflow: hidden;
+    box-shadow: 0 0 0 6px white, 0 0 0 8px var(--ink), 0 11px 0 8px #eacb89;
+    container-type: inline-size;
+  }
+  .slice {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: 26%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: center;
+    font-size: clamp(.65rem, 4.1cqw, .93rem);
+    font-weight: 800;
+    pointer-events: none;
+  }
+  .hub {
+    position: absolute;
+    inset: 39%;
+    display: grid;
+    place-items: center;
+    background: white;
+    border: 2px solid var(--ink);
+    border-radius: 50%;
+    font-size: clamp(1.35rem, 6vw, 2.2rem);
+  }
+  .pointer {
+    position: absolute;
+    z-index: 1;
+    top: -14px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 30px;
+    height: 38px;
+    background: var(--ink);
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+  }
+  .pointer::before { content: ""; position: absolute; inset: 3px 4px 7px; background: #ff795e; clip-path: inherit; }
+  .result { display: grid; align-content: center; justify-items: center; min-height: 174px; padding: 20px 12px; border: 2px solid #c6b7f2; border-radius: 22px; text-align: center; background: #eee7ff; }
+  .result-label { color: #514182; font-weight: 800; letter-spacing: .12em; font-size: .85rem; }
+  #choice { display: block; max-width: 100%; overflow-wrap: anywhere; font-weight: 900; font-size: clamp(1.65rem, 5.5vw, 2.8rem); line-height: 1.15; margin-top: 10px; }
+  .winner #choice { color: var(--accent); font-size: clamp(2rem, 6.5vw, 3.45rem); animation: pop .42s ease-out; }
+  .spinning #choice { animation: hop .18s ease-in-out infinite alternate; }
+  @keyframes pop { 0% { transform: scale(.78); } 62% { transform: scale(1.09); } 100% { transform: scale(1); } }
+  @keyframes hop { to { transform: translateY(-5px); } }
+  button, input { font: inherit; }
+  button { cursor: pointer; font-weight: 800; border: 2px solid var(--ink); border-radius: 13px; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #6342cb; outline-offset: 4px; }
+  .draw { display: block; margin: 32px auto 0; width: min(100%, 290px); padding: 12px 18px; color: var(--ink); background: #ff9b76; box-shadow: 0 5px var(--ink); font-size: 1.3rem; }
+  .draw:not(:disabled):hover { background: #ffb291; }
+  .draw:not(:disabled):active { transform: translateY(3px); box-shadow: 0 2px var(--ink); }
+  button:disabled { cursor: wait; opacity: .7; }
+  .options { margin-top: 22px; padding: 20px clamp(16px, 4vw, 28px); }
+  h2 { font-size: 1.13rem; margin: 0 0 10px; }
+  form { display: flex; gap: 9px; }
+  input { min-width: 0; flex: 1; padding: 10px 12px; color: var(--ink); background: white; border: 2px solid #77718c; border-radius: 11px; }
+  .add { padding: 8px 18px; color: white; background: var(--accent); }
+  .add:not(:disabled):hover { background: #473f92; }
+  #status { color: var(--muted); margin: 8px 0 0; font-size: .9rem; }
+  #status:empty { display: none; }
+  ul { display: flex; flex-wrap: wrap; gap: 7px; padding: 0; margin: 14px 0 0; list-style: none; }
+  li { padding: 4px 10px; border: 1px solid #d3c9e8; border-radius: 999px; font-size: .88rem; overflow-wrap: anywhere; max-width: 100%; }
+  li.active { background: #ffd76c; border-color: var(--ink); font-weight: 800; }
+  li { display: inline-flex; align-items: center; gap: 7px; }
+  li span { min-width: 0; }
+  .remove { flex: none; padding: 3px 7px; border: 1px solid #c6b7f2; border-radius: 8px; color: var(--accent); background: white; font-size: .8rem; }
+  .remove:not(:disabled):hover { background: #eee7ff; }
+  .draw:disabled { cursor: default; }
+  .game:has(.spinning) .draw { cursor: wait; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (max-width: 580px) {
+    main { padding-top: 26px; }
+    .stage { grid-template-columns: 1fr; gap: 25px; }
+    .wheel-frame { width: min(88%, 300px); }
+    .result { min-height: 108px; }
+    .draw { margin-top: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .winner #choice, .spinning #choice { animation: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <span class="mark" aria-hidden="true">🍴</span>
+    <h1>今天午餐吃什麼？</h1>
+    <p>轉一下，決定今天的午餐。</p>
+  </header>
+
+  <section class="card game" aria-label="午餐抽獎轉盤">
+    <div class="stage">
+      <div class="wheel-frame" aria-hidden="true">
+        <div class="pointer"></div>
+        <div class="wheel" id="wheel"></div>
+        <span class="hub">🍚</span>
+      </div>
+      <div class="result" id="result">
+        <span class="result-label" id="result-label">抽選結果</span>
+        <strong id="choice" aria-hidden="true">等你開轉！</strong>
+        <span class="sr-only" id="announcement" role="status"></span>
+      </div>
+    </div>
+    <button class="draw" id="draw" type="button">幫我決定！</button>
+  </section>
+
+  <section class="card options" aria-labelledby="options-heading">
+    <h2 id="options-heading">管理午餐選項</h2>
+    <form id="add-form">
+      <label class="sr-only" for="restaurant">午餐選項名稱</label>
+      <input id="restaurant" placeholder="輸入餐點或餐廳名稱" maxlength="60" required>
+      <button class="add" type="submit">新增</button>
+    </form>
+    <p id="status" role="status"></p>
+    <ul id="options" aria-label="目前的午餐選項"></ul>
+  </section>
+</main>
+
+<script>
+  const defaults = ['滷肉飯', '牛肉麵', '水餃', '健康餐盒', '日式拉麵', '義大利麵', '燒臘便當', '鍋貼'];
+  const colors = ['#ffd76c', '#ffb7a2', '#ddd0ff', '#a8e6cf', '#ffcf91', '#f8bfdc', '#c6ddff', '#e1eda5'];
+  const storageKey = 'lunch-options-v2';
+  const wheel = document.querySelector('#wheel');
+  const result = document.querySelector('#result');
+  const label = document.querySelector('#result-label');
+  const choice = document.querySelector('#choice');
+  const announcement = document.querySelector('#announcement');
+  const draw = document.querySelector('#draw');
+  const form = document.querySelector('#add-form');
+  const input = document.querySelector('#restaurant');
+  const status = document.querySelector('#status');
+  const list = document.querySelector('#options');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+  function validNames(names) {
+    return [...new Set(names.filter(name => typeof name === 'string').map(name => name.trim()))]
+      .filter(name => name && name.length <= 60);
+  }
+
+  let options = [...defaults];
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey));
+    if (Array.isArray(saved)) {
+      options = validNames(saved);
+    } else {
+      const legacy = JSON.parse(localStorage.getItem('lunch-restaurants-v1'));
+      if (Array.isArray(legacy)) options = validNames([...defaults, ...legacy]);
+    }
+  } catch {
+    // The default choices are still available when local storage cannot be read.
+  }
+
+  let active = -1;
+  let angle = 0;
+
+  function renderOptions() {
+    const step = 360 / Math.max(1, options.length);
+    const stops = options.map((_, index) => {
+      const color = colors[index % colors.length];
+      return `${color} ${index * step}deg ${(index + 1) * step}deg`;
+    });
+    wheel.style.background = stops.length
+      ? `conic-gradient(from ${-step / 2}deg, ${stops.join(', ')})`
+      : '#eee7ff';
+    wheel.replaceChildren();
+    list.replaceChildren();
+    options.forEach((name, index) => {
+      if (options.length <= 12) {
+        const radians = index * step * Math.PI / 180;
+        const slice = document.createElement('span');
+        slice.className = 'slice';
+        slice.style.left = `${50 + 35 * Math.sin(radians)}%`;
+        slice.style.top = `${50 - 35 * Math.cos(radians)}%`;
+        slice.textContent = name;
+        wheel.append(slice);
+      }
+      const item = document.createElement('li');
+      const itemName = document.createElement('span');
+      itemName.textContent = name;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'remove';
+      remove.textContent = '刪除';
+      remove.setAttribute('aria-label', `刪除 ${name}`);
+      remove.addEventListener('click', () => {
+        if (result.classList.contains('spinning')) return;
+        if (saveOptions(options.filter(option => option !== name))) {
+          status.textContent = `已刪除「${name}」。`;
+          const nextItem = list.children[Math.min(index, options.length - 1)];
+          (nextItem?.querySelector('button') ?? input).focus();
+        }
+      });
+      item.append(itemName, remove);
+      item.classList.toggle('active', index === active);
+      list.append(item);
+    });
+    angle = active < 0 ? 0 : (360 - active * step) % 360;
+    wheel.style.transform = `rotate(${angle}deg)`;
+    orientLabels();
+    draw.disabled = options.length === 0;
+    if (active < 0) {
+      result.classList.remove('winner');
+      label.textContent = '抽選結果';
+      choice.textContent = options.length ? '等你開轉！' : '請先新增午餐選項';
+      announcement.textContent = '';
+    }
+  }
+
+  function saveOptions(updated) {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(updated));
+    } catch {
+      status.textContent = '無法儲存午餐選項，請確認瀏覽器允許本機儲存。';
+      return false;
+    }
+    active = updated.indexOf(options[active]);
+    options = updated;
+    renderOptions();
+    return true;
+  }
+
+  function setEditingDisabled(disabled) {
+    form.querySelector('button').disabled = disabled;
+    for (const button of list.querySelectorAll('button')) button.disabled = disabled;
+  }
+
+  function orientLabels() {
+    for (const slice of wheel.children) {
+      slice.style.transform = `translate(-50%, -50%) rotate(${-angle}deg)`;
+    }
+  }
+
+  function highlight(index) {
+    if (index === active) return;
+    list.children[active]?.classList.remove('active');
+    active = index;
+    list.children[index].classList.add('active');
+    choice.textContent = options[index];
+  }
+
+  draw.addEventListener('click', () => {
+    draw.disabled = true;
+    setEditingDisabled(true);
+    result.classList.remove('winner');
+    result.classList.add('spinning');
+    label.textContent = '抽選中…';
+    announcement.textContent = '抽選中';
+
+    const winner = Math.floor(Math.random() * options.length);
+    const step = 360 / options.length;
+    const startAngle = angle;
+    const target = (360 - winner * step) % 360;
+    const travel = 1440 + (target - startAngle + 360) % 360;
+    const startTime = performance.now();
+    let lastUpdate = -Infinity;
+
+    function spin(now) {
+      const progress = Math.min(1, (now - startTime) / 2000);
+      const eased = 1 - (1 - progress) ** 2.7;
+      if (!reducedMotion.matches && now - lastUpdate >= 65 && progress < 1) {
+        lastUpdate = now;
+        angle = (startAngle + travel * eased) % 360;
+        wheel.style.transform = `rotate(${angle}deg)`;
+        orientLabels();
+        highlight(Math.round((360 - angle) / step) % options.length);
+      }
+      if (progress < 1) {
+        requestAnimationFrame(spin);
+        return;
+      }
+      angle = target;
+      wheel.style.transform = `rotate(${angle}deg)`;
+      orientLabels();
+      highlight(winner);
+      result.classList.replace('spinning', 'winner');
+      label.textContent = '今天就吃';
+      announcement.textContent = `今天就吃：${options[winner]}`;
+      draw.disabled = false;
+      setEditingDisabled(false);
+    }
+
+    requestAnimationFrame(spin);
+  });
+
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (result.classList.contains('spinning')) return;
+    const name = input.value.trim();
+    if (!name || options.includes(name)) {
+      status.textContent = name ? '這個選項已經在清單裡了。' : '請輸入午餐選項。';
+      input.focus();
+      return;
+    }
+
+    if (!saveOptions([...options, name])) return;
+    form.reset();
+    status.textContent = `已新增「${name}」。`;
+    input.focus();
+  });
+
+  renderOptions();
+</script>
+</body>
+</html>
